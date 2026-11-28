@@ -2,12 +2,15 @@ import { api } from '../api/workspace.js';
 import { table } from '../components/common/table.js';
 import { empty, exportButton, heading } from '../components/common/heading.js';
 import { status } from '../components/common/status.js';
+import { reopeningSection } from '../components/reopening.js';
 import { auditActions } from '../constants/enums.js';
 import { bindForm, notice } from '../hooks/forms.js';
 import { escapeHtml as e, shortId, timeText } from '../utils/format.js';
 
 export async function handoffPage(profile, account, id) {
-  const [runs, reviews, audit] = await Promise.all([api.runs(), api.reviews(), api.audit()]);
+  const [runs, reviews, audit, reopening] = await Promise.all([
+    api.runs(), api.reviews(), api.audit(), reopeningSection(account),
+  ]);
   const completed = runs.filter(run => run.status === 'succeeded');
   const selected = completed.find(run => run.id === id) || completed[0];
   const run = selected && await api.run(selected.id);
@@ -43,7 +46,8 @@ export async function handoffPage(profile, account, id) {
         if (column.key === 'subject') return e(shortId(value));
         if (column.key === 'created_at') return e(timeText(value));
         return e(value);
-      }) : '<p class="muted">暂无审计事件。</p>'}</section></div>`,
+      }) : '<p class="muted">暂无审计事件。</p>'}
+      ${reopening.html}</section></div>`,
     mount(root, refresh) {
       const pick = root.querySelector('#choose-review');
       if (pick) pick.onchange = () => { location.hash = '#handoff/' + pick.value; };
@@ -52,6 +56,7 @@ export async function handoffPage(profile, account, id) {
         notice('已保存复核决定。');
         refresh();
       });
+      reopening.mount(root, refresh);
     },
   };
 }

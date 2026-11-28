@@ -200,6 +200,17 @@ tbody tr:hover { background: var(--side); }
 [data-layout=poster] .heading { border-bottom-width: 5px; }
 [data-layout=poster] .board { grid-template-columns: minmax(13.5rem, 29%) minmax(0,1fr); }
 
+.reopening { margin-top: 1.6rem; padding-top: 1.2rem; border-top: 2px solid var(--line); }
+.reopening h2 { margin-bottom: .5rem; }
+.reopening h3 { margin: 1.2rem 0 .55rem; }
+.reopening form {
+  display: grid; gap: .7rem; margin: .9rem 0; padding: 1rem;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.reopening label { display: grid; gap: .35rem; font-weight: 650; }
+.reopening .form-error { color: #b42318; font-size: .9rem; min-height: 1.1em; }
+.reopening form button[type=button] { justify-self: start; }
+
 @media (max-width: 1279px) {
   .mast { grid-template-columns: minmax(0,1fr) auto; }
   .mast nav { grid-row: 2; grid-column: 1 / -1; justify-content: start; }

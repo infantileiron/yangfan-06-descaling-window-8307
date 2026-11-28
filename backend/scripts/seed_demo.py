@@ -9,6 +9,7 @@ from src.config.settings import Session, engine
 from src.constants.workflow import Role
 from src.models.account import Account
 from src.models.dataset import Dataset
+from src.services import reopening
 from src.services.datasets import save_in
 from src.utils.csv_data import parse_csv, render_csv
 from src.utils.passwords import hash_password
@@ -26,11 +27,14 @@ def seed():
                 db.add(Account(email=email, role=role.value, password_hash=hash_password(PASSWORD)))
         db.flush()
         item, created = save_in(db, PROFILE["seed_name"], rows, "seed", audit=False)
-        return {
+        summary = {
             "accounts": db.scalar(select(func.count()).select_from(Account)),
             "datasets": db.scalar(select(func.count()).select_from(Dataset)),
             "rows": len(item.rows), "checksum": item.checksum, "created": created,
         }
+    # 现场断网观测单独播种，幂等：重复执行不会产生重复记录。
+    summary["field_observations_added"] = reopening.seed_demo("seed")
+    return summary
 
 
 if __name__ == "__main__":

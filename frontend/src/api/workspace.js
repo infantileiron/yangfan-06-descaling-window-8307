@@ -12,5 +12,9 @@ export const api = {
   review: (id, data) => request('/runs/' + id + '/review', { method: 'POST', body: data }),
   reviews: () => request('/reviews'),
   audit: () => request('/audit'),
+  reopeningObservations: () => request('/reopening/observations'),
+  seedReopening: () => request('/reopening/seed', { method: 'POST' }),
+  reopeningReports: () => request('/reopening/reports'),
+  createReopeningReport: data => request('/reopening/reports', { method: 'POST', body: data }),
   download: path => request(path, { download: true }),
 };

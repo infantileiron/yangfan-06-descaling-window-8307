@@ -18,6 +18,19 @@
 | 班次工时预算 | 按版本与领域参数创建计算单，由独立进程计算；从排队、成功或失败状态追溯 | 计算单 |
 | 停用预留顺序 | 按业务字段查看度量、比较与排序，下载计算结果 | 计算单及其结果 |
 | 设施维修交接 | 对结果样本作签发或暂缓，记录理由，导出选中样本并查看审计时间线 | 交接记录 |
+| 未开放点位剩余时间 | 还原断网乱序的现场记录，用带右删失的生存分析估计还要等多久 | 现场观测、剩余时间估计 |
+
+## 未开放点位还要等多久（右删失生存分析）
+
+交班页底部的「未开放点位 · 剩余停用时间中位数」回答「还没开放的饮水点大概还要等多久」，口径如下：
+
+- **断网乱序，按现场时刻还原**。每条现场记录同时带现场时刻 `recorded_at` 与接收时刻 `received_at`。还原每次除垢（停用 → 开放）只按现场时刻排序，与记录到达先后无关。
+- **只用交班前收到的观测**。某次交班只采纳 `received_at <= 交班时刻` 的记录；事后补报的开放时间不会改写旧班次，因此重跑同一班次结论完全一致，新一班才会用上补报。
+- **右删失只当下限**。到最后一次巡检仍未开放的点位构成右删失样本，删失时间取「最后一次巡检时刻 − 停用时刻」，已知停用分钟只是真实时长的下限，不当成开放事件。
+- **按已停用多久给条件中位数**。用 Kaplan–Meier 乘积极限拟合停用时长生存曲线 `S(t)`；对已停用 `d` 分钟的点位，条件剩余分布为 `S(t+d)/S(d)`，取其首次降到 0.5 对应的剩余分钟（向上取整）。
+- **样本撑不起就留待人工**。当前停用时长对应的风险集少于 5 次，或生存曲线在观测范围内降不到中位线时，不输出数字，页面标注「待人工判断」并给出原因。
+
+实现位于 `backend/src/business/reopening.py`（纯函数、仅用标准库），演示数据由 `reopening_demo.py` 用固定随机种子生成，刻意打乱接收顺序并包含一条交班后才补报的开放记录。接口前缀 `/api/reopening/`：分析员可灌入演示记录或同步观测，任何登录角色都能按交班时刻生成估计。
 
 ## 算法及口径
 
@@ -69,6 +82,15 @@ docker compose exec -T backend python -m scripts.seed_demo
 `FRONTEND_PORT`、`BACKEND_PORT`、`DB_PORT` 管理回环端口，`JWT_SECRET` 为签名密钥，`DB_PASSWORD` 为应用数据库口令，`DB_ROOT_PASSWORD` 为数据库 root 口令，`COMPOSE_PROJECT_NAME` 控制该栈的命名空间。
 
 本地 Python 开发可用 `docker compose up -d db` 启动关系库，并另起一个仅绑定回环的 Redis。Compose 内的 Redis 通过容器网络连接。用 Python 3.11 安装 `backend/requirements.txt` 后，进入 backend 目录，设置 `DATABASE_URL`、`REDIS_URL`、`JWT_SECRET`、`ARTIFACTS_DIR`、`SEED_DEMO`，分别运行 `uvicorn src.main:app --reload`、`python -m src.worker`。ARTIFACTS_DIR 需已存在且由两进程共享。前端可使用 Compose Nginx 镜像并重建以加载修改，或用已有 Nginx 反向代理本地 Python 端口。
+
+测试不依赖外部服务，内存 SQLite 即可运行（`-I` 隔离模式，测试文件已自行加入后端根目录到路径）：
+
+```sh
+cd backend
+python -I -m unittest discover -s tests -v
+```
+
+`tests/test_reopening.py` 覆盖乱序还原、右删失、Kaplan–Meier 与条件中位数口径；`test_reopening_service.py`、`test_reopening_http.py` 分别在服务层与完整 HTTP 层验证播种、交班估计、重跑一致和补报可见。
 
 `backend/src/business/` 保存本题字段、生成器和算法，`backend/src/services/` 处理资源生命周期，`backend/migrations/` 是初始关系模式，`frontend/src/` 按页面、API、会话、组件、路由及样式组织。前后端枚举分别在 `backend/src/constants/workflow.py` 和 `frontend/src/constants/enums.js`。角色用于 JWT 路由与表单权限，计算状态用于队列与结果页，签审决定用于交接页、审计和签发导出。
 
